@@ -56,18 +56,28 @@ def load_data_and_model():
     df = df.drop(columns=["genres"], errors="ignore")
     df["title_norm"] = df["title"].apply(to_norm)
 
-    tfidf_title: TfidfVectorizer = joblib.load(asset_path("tfidf_title.pkl"))
-    tfidf_genre: TfidfVectorizer = joblib.load(asset_path("tfidf_genre.pkl"))
-    nn: NearestNeighbors = joblib.load(asset_path("nn_model.pkl"))
     idx_map = pd.read_csv(asset_path("titles_index.csv"))  # cols: training_index, movieId, title
     idx_map = idx_map.drop_duplicates(subset=["movieId"]).sort_values("training_index")
 
     # re-order df agar PERSIS seperti saat training
     df = idx_map[["movieId"]].merge(df, on="movieId", how="left", sort=False)
 
-    X_title = tfidf_title.transform(df["title"])
-    X_genre = tfidf_genre.transform(df["genre"].apply(lambda xs: " ".join(xs)))
-    X = hstack([X_title, X_genre])
+    genre_docs = df["genre"].apply(lambda xs: " ".join(xs))
+    try:
+        tfidf_title: TfidfVectorizer = joblib.load(asset_path("tfidf_title.pkl"))
+        tfidf_genre: TfidfVectorizer = joblib.load(asset_path("tfidf_genre.pkl"))
+        nn: NearestNeighbors = joblib.load(asset_path("nn_model.pkl"))
+        X_title = tfidf_title.transform(df["title"])
+        X_genre = tfidf_genre.transform(genre_docs)
+        X = hstack([X_title, X_genre]).tocsr()
+    except Exception:
+        tfidf_title = TfidfVectorizer(token_pattern=r"(?u)\b\w+\b")
+        tfidf_genre = TfidfVectorizer(token_pattern=r"[^ ]+")
+        X_title = tfidf_title.fit_transform(df["title"])
+        X_genre = tfidf_genre.fit_transform(genre_docs)
+        X = hstack([X_title, X_genre]).tocsr()
+        nn = NearestNeighbors(metric="cosine", algorithm="brute")
+        nn.fit(X)
 
     # sanity check
     try:
@@ -138,7 +148,7 @@ def load_catalog_metadata():
     )
 
     meta = movies_raw.merge(rating_stats, on="movieId", how="inner")
-    meta["year"] = meta["title"].str.extract(r"\((\d{4})\)").astype("float").astype("Int64")
+    meta["year"] = pd.to_numeric(meta["title"].str.extract(r"\((\d{4})\)")[0], errors="coerce").astype("Int64")
     meta["clean_title"] = meta["title"].apply(remove_year_from_title)
     meta["genre_list"] = meta["genres"].apply(
         lambda x: [g for g in str(x).split("|") if g and g != "(no genres listed)"]
