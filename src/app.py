@@ -14,6 +14,13 @@ from scipy.sparse import hstack
 from sklearn.neighbors import NearestNeighbors
 from difflib import get_close_matches
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def asset_path(*parts: str) -> str:
+    return os.path.join(BASE_DIR, *parts)
+
+
 st.set_page_config(
     page_title="Content-Based Movie Recommendation",
     layout="wide",
@@ -33,8 +40,8 @@ def to_norm(s: str) -> str:
 # ==============================
 @st.cache_resource(show_spinner=True)
 def load_data_and_model():
-    movies = pd.read_csv("movies.csv")
-    ratings = pd.read_csv("ratings.csv")
+    movies = pd.read_csv(asset_path("movies.csv"))
+    ratings = pd.read_csv(asset_path("ratings.csv"))
 
     df = pd.merge(movies, ratings, on="movieId")
     # buang kolom tidak dipakai, TAPI simpan movieId
@@ -49,10 +56,10 @@ def load_data_and_model():
     df = df.drop(columns=["genres"], errors="ignore")
     df["title_norm"] = df["title"].apply(to_norm)
 
-    tfidf_title: TfidfVectorizer = joblib.load("tfidf_title.pkl")
-    tfidf_genre: TfidfVectorizer = joblib.load("tfidf_genre.pkl")
-    nn: NearestNeighbors = joblib.load("nn_model.pkl")
-    idx_map = pd.read_csv("titles_index.csv")  # cols: training_index, movieId, title
+    tfidf_title: TfidfVectorizer = joblib.load(asset_path("tfidf_title.pkl"))
+    tfidf_genre: TfidfVectorizer = joblib.load(asset_path("tfidf_genre.pkl"))
+    nn: NearestNeighbors = joblib.load(asset_path("nn_model.pkl"))
+    idx_map = pd.read_csv(asset_path("titles_index.csv"))  # cols: training_index, movieId, title
     idx_map = idx_map.drop_duplicates(subset=["movieId"]).sort_values("training_index")
 
     # re-order df agar PERSIS seperti saat training
@@ -121,8 +128,8 @@ def recommend_movies(movie_title: str, num_recommendations: int = 5):
 # ==============================
 @st.cache_data(show_spinner=False)
 def load_catalog_metadata():
-    movies_raw = pd.read_csv("movies.csv")
-    ratings_raw = pd.read_csv("ratings.csv")
+    movies_raw = pd.read_csv(asset_path("movies.csv"))
+    ratings_raw = pd.read_csv(asset_path("ratings.csv"))
 
     rating_stats = (
         ratings_raw.groupby("movieId")["rating"]
