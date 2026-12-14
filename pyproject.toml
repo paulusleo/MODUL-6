@@ -1,0 +1,15 @@
+[project]
+name = "streamlit-movie"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "paulusleo", email = "paulusleomartin@gmail.com"},
+]
+dependencies = ["streamlit==1.37.0", "tensorflow>=2.20.0", "scikit-learn>=1.7.2", "joblib>=1.6.0"]
+requires-python = "==3.10.*"
+readme = "README.md"
+license = "MIT"
+
+
+[tool.pdm]
+distribution = false
